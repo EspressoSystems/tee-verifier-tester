@@ -37,6 +37,6 @@ COPY entrypoint.sh .
 COPY .env .
 
 RUN chmod +x entrypoint.sh
-RUN source .env
+
 # Run the application
 CMD ["./entrypoint.sh"]
