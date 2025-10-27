@@ -18,12 +18,22 @@ RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o tee-verifier-test
 # Final stage
 FROM alpine:latest
 
-RUN apk --no-cache add ca-certificates
+RUN apt-get update && \
+    apt-get install -y \
+    socat \
+    nfs-common \
+    procps \
+    net-tools \
+    iproute2 && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
 
 WORKDIR /root/
 
 # Copy the binary from builder
 COPY --from=builder /app/tee-verifier-tester .
+COPY --chown=user:user entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
 
 # Run the application
-CMD ["./tee-verifier-tester"]
+CMD ["./entrypoint.sh"]
