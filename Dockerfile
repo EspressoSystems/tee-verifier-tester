@@ -33,8 +33,10 @@ WORKDIR /root/
 
 # Copy the binary from builder
 COPY --from=builder /app/tee-verifier-tester .
-COPY entrypoint.sh /root/entrypoint.sh
-RUN chmod +x /root/entrypoint.sh
+COPY entrypoint.sh .
+COPY .env .
 
+RUN chmod +x entrypoint.sh
+RUN source .env
 # Run the application
-CMD ["/root/entrypoint.sh"]
+CMD ["./entrypoint.sh"]
