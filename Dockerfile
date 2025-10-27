@@ -16,10 +16,11 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o tee-verifier-tester .
 
 # Final stage
-FROM alpine:latest
+FROM debian:bookworm-slim
 
 RUN apt-get update && \
-    apt-get install -y \
+    apt-get install -y --no-install-recommends \
+    ca-certificates \
     socat \
     nfs-common \
     procps \
@@ -32,8 +33,8 @@ WORKDIR /root/
 
 # Copy the binary from builder
 COPY --from=builder /app/tee-verifier-tester .
-COPY --chown=user:user entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+COPY entrypoint.sh /root/entrypoint.sh
+RUN chmod +x /root/entrypoint.sh
 
 # Run the application
-CMD ["./entrypoint.sh"]
+CMD ["/root/entrypoint.sh"]
