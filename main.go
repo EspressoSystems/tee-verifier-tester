@@ -44,6 +44,10 @@ func main() {
 	}
 	log.Printf("Got attestation document: %d bytes", len(attestationDoc))
 
+	// Encode attestation document to Base64
+	attestationDocBase64 := base64.StdEncoding.EncodeToString(attestationDoc)
+	log.Printf("Attestation document (Base64): %d characters", len(attestationDocBase64))
+
 	log.Println("Sending attestation to verifier service via vsock...")
 	client := NewAttestationVerifierClient(verifierURL)
 
@@ -61,7 +65,7 @@ func main() {
 	log.Printf("Connecting to vsock %d:%d", VSOCK_CID, VSOCK_PORT)
 
 	response, err := client.GetAttestation(
-		string(attestationDoc),
+		attestationDocBase64, // Use Base64 encoded string
 		domain,
 		"",
 		nil,
