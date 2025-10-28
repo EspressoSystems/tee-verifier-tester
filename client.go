@@ -28,6 +28,10 @@ type AttestationRequestAttributes struct {
 	FieldsToSign []string     `json:"fields_to_sign,omitempty"`
 }
 
+type Request struct {
+	Data AttestationRequest `json:"data"`
+}
+
 type AttestationRequest struct {
 	Type       string                       `json:"type"`
 	Attributes AttestationRequestAttributes `json:"attributes"`
@@ -75,12 +79,13 @@ func (c *AttestationVerifierClient) GetAttestation(
 		fieldsToSign = []string{"pcr0", "public_key"}
 	}
 
-	reqPayload := AttestationRequest{
-		Type: "attestations",
-		Attributes: AttestationRequestAttributes{
-			Attestation:  attestationDoc,
-			Domain:       domain,
-			PrimaryType:  primaryType,
+	reqPayload := Request{
+		Data: AttestationRequest{
+			Type: "attestations",
+			Attributes: AttestationRequestAttributes{
+				Attestation:  attestationDoc,
+				Domain:       domain,
+				PrimaryType:  primaryType,
 			FieldsToSign: fieldsToSign,
 		},
 	}
