@@ -86,9 +86,9 @@ func (c *AttestationVerifierClient) GetAttestation(
 				Attestation:  attestationDoc,
 				Domain:       domain,
 				PrimaryType:  primaryType,
-			FieldsToSign: fieldsToSign,
-		},
-	}
+				FieldsToSign: fieldsToSign,
+			},
+		}}
 
 	// Marshal request to JSON
 	jsonData, err := json.Marshal(reqPayload)
