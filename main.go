@@ -13,7 +13,6 @@ import (
 	"github.com/ethereum/go-ethereum/common/hexutil"
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/ethereum/go-ethereum/signer/core/apitypes"
-	"github.com/hf/nitrite"
 	"github.com/hf/nsm"
 	"github.com/hf/nsm/request"
 )
@@ -153,16 +152,7 @@ func getNitroAttestation(pubKey []byte) ([]byte, error) {
 		return nil, fmt.Errorf("no attestation document returned")
 	}
 
-	attestation, err := nitrite.Verify(res.Attestation.Document, nitrite.VerifyOptions{})
-	if err != nil {
-		return nil, fmt.Errorf("failed to verify attestation")
-	}
-
-	attestationBytes, err := json.Marshal(attestation)
-	if err != nil {
-		return nil, fmt.Errorf("failed to marshal attestation")
-	}
-	return attestationBytes, nil
+	return res.Attestation.Document, nil
 }
 
 func verifySignature(attestationDoc []byte, domain EIP712Domain, signature []byte, signerPubKeyHex string) (bool, error) {
