@@ -13,6 +13,7 @@ import (
 	"github.com/ethereum/go-ethereum/common/hexutil"
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/ethereum/go-ethereum/signer/core/apitypes"
+	"github.com/hf/nitrite"
 	"github.com/hf/nsm"
 	"github.com/hf/nsm/request"
 )
@@ -160,10 +161,14 @@ func verifySignature(attestationDoc []byte, domain EIP712Domain, signature []byt
 		return false, fmt.Errorf("invalid signature length: expected 65, got %d", len(signature))
 	}
 
-	var attestation map[string]interface{}
-	if err := json.Unmarshal(attestationDoc, &attestation); err != nil {
-		return false, fmt.Errorf("failed to unmarshal attestation: %w", err)
+	// Parse CBOR attestation document
+	attestation, err := nitrite.Verify(attestationDoc, nitrite.VerifyOptions{})
+	if err != nil {
+		return false, fmt.Errorf("failed to parse CBOR attestation document: %w", err)
 	}
+
+	log.Printf("  Parsed attestation: PCR0 length=%d, PublicKey length=%d",
+		len(attestation.Document.PCRs[0]), len(attestation.Document.PublicKey))
 
 	signerPubKey, err := parsePublicKey(signerPubKeyHex)
 	if err != nil {
@@ -198,17 +203,14 @@ func verifySignature(attestationDoc []byte, domain EIP712Domain, signature []byt
 	return valid, nil
 }
 
-// buildTypedData constructs EIP712 TypedData matching the TEE verifer's implementation
-func buildTypedData(attestation map[string]interface{}, domain EIP712Domain) (apitypes.TypedData, error) {
-	pcr0, err := extractBytes(attestation, "pcr0")
-	if err != nil {
-		return apitypes.TypedData{}, fmt.Errorf("failed to extract pcr0: %w", err)
-	}
+// buildTypedData constructs EIP712 TypedData matching the TEE verifier's implementation
+func buildTypedData(attestation *nitrite.Result, domain EIP712Domain) (apitypes.TypedData, error) {
+	// Extract PCR0 and PublicKey from the attestation document
+	pcr0 := attestation.Document.PCRs[0]
+	publicKey := attestation.Document.PublicKey
 
-	publicKey, err := extractBytes(attestation, "public_key")
-	if err != nil {
-		return apitypes.TypedData{}, fmt.Errorf("failed to extract public_key: %w", err)
-	}
+	log.Printf("  Building typed data: PCR0=0x%x..., PublicKey=0x%x...",
+		pcr0[:8], publicKey[:8])
 
 	typedData := apitypes.TypedData{
 		Types: apitypes.Types{
@@ -233,39 +235,6 @@ func buildTypedData(attestation map[string]interface{}, domain EIP712Domain) (ap
 	}
 
 	return typedData, nil
-}
-
-// extractBytes extracts byte array from attestation field
-func extractBytes(attestation map[string]interface{}, field string) ([]byte, error) {
-	value, ok := attestation[field]
-	if !ok {
-		return nil, fmt.Errorf("field %s not found", field)
-	}
-
-	// Handle different types
-	switch v := value.(type) {
-	case string:
-		// Try to decode as hex
-		if len(v) > 2 && v[:2] == "0x" {
-			return hex.DecodeString(v[2:])
-		}
-		return hex.DecodeString(v)
-	case []byte:
-		return v, nil
-	case []interface{}:
-		// Convert to byte slice
-		b := make([]byte, len(v))
-		for i, val := range v {
-			if num, ok := val.(float64); ok {
-				b[i] = byte(num)
-			} else {
-				return nil, fmt.Errorf("invalid byte value at index %d", i)
-			}
-		}
-		return b, nil
-	default:
-		return nil, fmt.Errorf("unsupported type for field %s: %T", field, v)
-	}
 }
 
 // parsePublicKey parses a hex-encoded public key
