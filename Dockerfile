@@ -29,14 +29,12 @@ RUN apt-get update && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
-WORKDIR /root/
-
 # Copy the binary from builder
-COPY --from=builder /app/tee-verifier-tester .
-COPY entrypoint.sh .
-COPY .env .
+COPY --from=builder /app/tee-verifier-tester /root/tee-verifier-tester
+COPY entrypoint.sh /root/entrypoint.sh
+COPY .env /root/.env
 
-RUN chmod +x entrypoint.sh
+RUN chmod +x /root/entrypoint.sh
 
 # Run the application
-CMD ["./entrypoint.sh"]
+CMD ["/root/entrypoint.sh"]
