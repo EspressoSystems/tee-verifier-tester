@@ -44,7 +44,7 @@ func main() {
 	}
 	log.Printf("Got attestation document: %d bytes", len(attestationDoc))
 
-	log.Println("Sending attestation to verifier service...")
+	log.Println("Sending attestation to verifier service via vsock...")
 	client := NewAttestationVerifierClient(verifierURL)
 
 	domain := EIP712Domain{
@@ -52,11 +52,21 @@ func main() {
 		Version: "1",
 	}
 
+	// vsock parameters: CID 3 = parent/host, port 8001
+	const (
+		VSOCK_CID  = 3    // Parent instance (host)
+		VSOCK_PORT = 8001 // Port where host is listening
+	)
+
+	log.Printf("Connecting to vsock %d:%d", VSOCK_CID, VSOCK_PORT)
+
 	response, err := client.GetAttestation(
 		string(attestationDoc),
 		domain,
 		"",
 		nil,
+		VSOCK_CID,
+		VSOCK_PORT,
 	)
 
 	if err != nil {

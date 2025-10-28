@@ -12,13 +12,7 @@ else
     exit 1
 fi
 
-echo "[$(date '+%Y-%m-%d %H:%M:%S')] Starting vsock proxy"
-
-socat -d TCP-LISTEN:8000,fork,reuseaddr,bind=127.0.0.1 VSOCK-CONNECT:3:8000 &
-
-sleep 2
-
-echo "[$(date '+%Y-%m-%d %H:%M:%S')] Starting main application"
+echo "[$(date '+%Y-%m-%d %H:%M:%S')] Starting main application (using native vsock)"
 /root/tee-verifier-tester
 
 echo "[$(date '+%Y-%m-%d %H:%M:%S')] Application exited with code $?"

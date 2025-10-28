@@ -2,11 +2,15 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"time"
+
+	"github.com/mdlayher/vsock"
 )
 
 type EIP712Domain struct {
@@ -56,7 +60,14 @@ func NewAttestationVerifierClient(baseURL string) *AttestationVerifierClient {
 	}
 }
 
-func (c *AttestationVerifierClient) GetAttestation(attestationDoc string, domain EIP712Domain, primaryType string, fieldsToSign []string) (*AttestationResponse, error) {
+func (c *AttestationVerifierClient) GetAttestation(
+	attestationDoc string,
+	domain EIP712Domain,
+	primaryType string,
+	fieldsToSign []string,
+	cid uint32,
+	port uint32,
+) (*AttestationResponse, error) {
 	if primaryType == "" {
 		primaryType = "Register"
 	}
@@ -80,8 +91,20 @@ func (c *AttestationVerifierClient) GetAttestation(attestationDoc string, domain
 		return nil, fmt.Errorf("failed to marshal request: %w", err)
 	}
 
+	// Create HTTP client with vsock transport
+	httpClient := &http.Client{
+		Transport: &http.Transport{
+			DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+				// Connect directly via vsock, ignoring the addr parameter
+				return vsock.Dial(cid, port, nil)
+			},
+		},
+		Timeout: 30 * time.Second,
+	}
+
 	// Create HTTP request
-	url := fmt.Sprintf("%s/v1/attestations", c.BaseURL)
+	// Use a dummy URL since we're using vsock (host:port will be ignored)
+	url := fmt.Sprintf("http://vsock/v1/attestations")
 	req, err := http.NewRequest("POST", url, bytes.NewBuffer(jsonData))
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
@@ -89,10 +112,10 @@ func (c *AttestationVerifierClient) GetAttestation(attestationDoc string, domain
 
 	req.Header.Set("Content-Type", "application/json")
 
-	// Send request
-	resp, err := c.HTTPClient.Do(req)
+	// Send request via vsock
+	resp, err := httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("failed to send request: %w", err)
+		return nil, fmt.Errorf("failed to send request via vsock %d:%d: %w", cid, port, err)
 	}
 	defer resp.Body.Close()
 

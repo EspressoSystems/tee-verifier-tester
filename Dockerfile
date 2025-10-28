@@ -12,20 +12,15 @@ RUN go mod download
 # Copy source code
 COPY . .
 
-# Build the application
-RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o tee-verifier-tester .
+# Build the application for x86_64 (AWS Nitro Enclaves architecture)
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -a -installsuffix cgo -o tee-verifier-tester .
 
 # Final stage
 FROM debian:bookworm-slim
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-    ca-certificates \
-    socat \
-    nfs-common \
-    procps \
-    net-tools \
-    iproute2 && \
+    ca-certificates && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
