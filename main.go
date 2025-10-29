@@ -44,7 +44,11 @@ func main() {
 	}
 	log.Printf("Got attestation document: %d bytes", len(attestationDoc))
 
-	log.Println("Sending attestation to verifier service...")
+	// Encode attestation document to Base64
+	attestationDocBase64 := base64.StdEncoding.EncodeToString(attestationDoc)
+	log.Printf("Attestation document (Base64): %d characters", len(attestationDocBase64))
+
+	log.Println("Sending attestation to verifier service via vsock...")
 	client := NewAttestationVerifierClient(verifierURL)
 
 	domain := EIP712Domain{
@@ -52,11 +56,21 @@ func main() {
 		Version: "1",
 	}
 
+	// vsock: CID 3 = parent/host, port 8001
+	const (
+		VSOCK_CID  = 3
+		VSOCK_PORT = 8001
+	)
+
+	log.Printf("Connecting to vsock %d:%d", VSOCK_CID, VSOCK_PORT)
+
 	response, err := client.GetAttestation(
-		string(attestationDoc),
+		attestationDocBase64,
 		domain,
 		"",
 		nil,
+		VSOCK_CID,
+		VSOCK_PORT,
 	)
 
 	if err != nil {
@@ -139,16 +153,7 @@ func getNitroAttestation(pubKey []byte) ([]byte, error) {
 		return nil, fmt.Errorf("no attestation document returned")
 	}
 
-	attestation, err := nitrite.Verify(res.Attestation.Document, nitrite.VerifyOptions{})
-	if err != nil {
-		return nil, fmt.Errorf("failed to verify attestation")
-	}
-
-	attestationBytes, err := json.Marshal(attestation)
-	if err != nil {
-		return nil, fmt.Errorf("failed to marshal attestation")
-	}
-	return attestationBytes, nil
+	return res.Attestation.Document, nil
 }
 
 func verifySignature(attestationDoc []byte, domain EIP712Domain, signature []byte, signerPubKeyHex string) (bool, error) {
@@ -156,10 +161,13 @@ func verifySignature(attestationDoc []byte, domain EIP712Domain, signature []byt
 		return false, fmt.Errorf("invalid signature length: expected 65, got %d", len(signature))
 	}
 
-	var attestation map[string]interface{}
-	if err := json.Unmarshal(attestationDoc, &attestation); err != nil {
-		return false, fmt.Errorf("failed to unmarshal attestation: %w", err)
+	attestation, err := nitrite.Verify(attestationDoc, nitrite.VerifyOptions{})
+	if err != nil {
+		return false, fmt.Errorf("failed to parse CBOR attestation document: %w", err)
 	}
+
+	log.Printf("Parsed attestation: PCR0 length=%d, PublicKey length=%d",
+		len(attestation.Document.PCRs[0]), len(attestation.Document.PublicKey))
 
 	signerPubKey, err := parsePublicKey(signerPubKeyHex)
 	if err != nil {
@@ -184,7 +192,7 @@ func verifySignature(attestationDoc []byte, domain EIP712Domain, signature []byt
 	rawData := append([]byte("\x19\x01"), append(domainSeparator, messageHash...)...)
 	hash := crypto.Keccak256(rawData)
 
-	log.Printf("  Typed Data Hash: 0x%x", hash)
+	log.Printf("Typed Data Hash: 0x%x", hash)
 
 	r := new(big.Int).SetBytes(signature[:32])
 	s := new(big.Int).SetBytes(signature[32:64])
@@ -194,17 +202,13 @@ func verifySignature(attestationDoc []byte, domain EIP712Domain, signature []byt
 	return valid, nil
 }
 
-// buildTypedData constructs EIP712 TypedData matching the TEE verifer's implementation
-func buildTypedData(attestation map[string]interface{}, domain EIP712Domain) (apitypes.TypedData, error) {
-	pcr0, err := extractBytes(attestation, "pcr0")
-	if err != nil {
-		return apitypes.TypedData{}, fmt.Errorf("failed to extract pcr0: %w", err)
-	}
+// buildTypedData constructs EIP712 TypedData matching the TEE verifier's implementation
+func buildTypedData(attestation *nitrite.Result, domain EIP712Domain) (apitypes.TypedData, error) {
+	pcr0 := attestation.Document.PCRs[0]
+	publicKey := attestation.Document.PublicKey
 
-	publicKey, err := extractBytes(attestation, "public_key")
-	if err != nil {
-		return apitypes.TypedData{}, fmt.Errorf("failed to extract public_key: %w", err)
-	}
+	log.Printf("Building typed data: PCR0=0x%x..., PublicKey=0x%x...",
+		pcr0[:8], publicKey[:8])
 
 	typedData := apitypes.TypedData{
 		Types: apitypes.Types{
@@ -231,42 +235,8 @@ func buildTypedData(attestation map[string]interface{}, domain EIP712Domain) (ap
 	return typedData, nil
 }
 
-// extractBytes extracts byte array from attestation field
-func extractBytes(attestation map[string]interface{}, field string) ([]byte, error) {
-	value, ok := attestation[field]
-	if !ok {
-		return nil, fmt.Errorf("field %s not found", field)
-	}
-
-	// Handle different types
-	switch v := value.(type) {
-	case string:
-		// Try to decode as hex
-		if len(v) > 2 && v[:2] == "0x" {
-			return hex.DecodeString(v[2:])
-		}
-		return hex.DecodeString(v)
-	case []byte:
-		return v, nil
-	case []interface{}:
-		// Convert to byte slice
-		b := make([]byte, len(v))
-		for i, val := range v {
-			if num, ok := val.(float64); ok {
-				b[i] = byte(num)
-			} else {
-				return nil, fmt.Errorf("invalid byte value at index %d", i)
-			}
-		}
-		return b, nil
-	default:
-		return nil, fmt.Errorf("unsupported type for field %s: %T", field, v)
-	}
-}
-
 // parsePublicKey parses a hex-encoded public key
 func parsePublicKey(pubKeyHex string) (*ecdsa.PublicKey, error) {
-	// Remove 0x prefix if present
 	if len(pubKeyHex) > 2 && pubKeyHex[:2] == "0x" {
 		pubKeyHex = pubKeyHex[2:]
 	}

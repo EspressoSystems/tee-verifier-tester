@@ -12,31 +12,22 @@ RUN go mod download
 # Copy source code
 COPY . .
 
-# Build the application
-RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o tee-verifier-tester .
+# Build the application for x86_64 (AWS Nitro Enclaves architecture)
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -a -installsuffix cgo -o tee-verifier-tester .
 
 # Final stage
 FROM debian:bookworm-slim
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-    ca-certificates \
-    socat \
-    nfs-common \
-    procps \
-    net-tools \
-    iproute2 && \
+    ca-certificates && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
-WORKDIR /root/
+COPY --from=builder /app/tee-verifier-tester /root/tee-verifier-tester
+COPY entrypoint.sh /root/entrypoint.sh
+COPY .env /root/.env
 
-# Copy the binary from builder
-COPY --from=builder /app/tee-verifier-tester .
-COPY entrypoint.sh .
-COPY .env .
+RUN chmod +x /root/entrypoint.sh
 
-RUN chmod +x entrypoint.sh
-
-# Run the application
-CMD ["./entrypoint.sh"]
+CMD ["/root/entrypoint.sh"]
