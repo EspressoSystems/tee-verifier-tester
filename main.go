@@ -56,16 +56,16 @@ func main() {
 		Version: "1",
 	}
 
-	// vsock parameters: CID 3 = parent/host, port 8001
+	// vsock: CID 3 = parent/host, port 8001
 	const (
-		VSOCK_CID  = 3    // Parent instance (host)
-		VSOCK_PORT = 8001 // Port where host is listening
+		VSOCK_CID  = 3
+		VSOCK_PORT = 8001
 	)
 
 	log.Printf("Connecting to vsock %d:%d", VSOCK_CID, VSOCK_PORT)
 
 	response, err := client.GetAttestation(
-		attestationDocBase64, // Use Base64 encoded string
+		attestationDocBase64,
 		domain,
 		"",
 		nil,
@@ -161,13 +161,12 @@ func verifySignature(attestationDoc []byte, domain EIP712Domain, signature []byt
 		return false, fmt.Errorf("invalid signature length: expected 65, got %d", len(signature))
 	}
 
-	// Parse CBOR attestation document
 	attestation, err := nitrite.Verify(attestationDoc, nitrite.VerifyOptions{})
 	if err != nil {
 		return false, fmt.Errorf("failed to parse CBOR attestation document: %w", err)
 	}
 
-	log.Printf("  Parsed attestation: PCR0 length=%d, PublicKey length=%d",
+	log.Printf("Parsed attestation: PCR0 length=%d, PublicKey length=%d",
 		len(attestation.Document.PCRs[0]), len(attestation.Document.PublicKey))
 
 	signerPubKey, err := parsePublicKey(signerPubKeyHex)
@@ -193,7 +192,7 @@ func verifySignature(attestationDoc []byte, domain EIP712Domain, signature []byt
 	rawData := append([]byte("\x19\x01"), append(domainSeparator, messageHash...)...)
 	hash := crypto.Keccak256(rawData)
 
-	log.Printf("  Typed Data Hash: 0x%x", hash)
+	log.Printf("Typed Data Hash: 0x%x", hash)
 
 	r := new(big.Int).SetBytes(signature[:32])
 	s := new(big.Int).SetBytes(signature[32:64])
@@ -205,11 +204,10 @@ func verifySignature(attestationDoc []byte, domain EIP712Domain, signature []byt
 
 // buildTypedData constructs EIP712 TypedData matching the TEE verifier's implementation
 func buildTypedData(attestation *nitrite.Result, domain EIP712Domain) (apitypes.TypedData, error) {
-	// Extract PCR0 and PublicKey from the attestation document
 	pcr0 := attestation.Document.PCRs[0]
 	publicKey := attestation.Document.PublicKey
 
-	log.Printf("  Building typed data: PCR0=0x%x..., PublicKey=0x%x...",
+	log.Printf("Building typed data: PCR0=0x%x..., PublicKey=0x%x...",
 		pcr0[:8], publicKey[:8])
 
 	typedData := apitypes.TypedData{
@@ -239,7 +237,6 @@ func buildTypedData(attestation *nitrite.Result, domain EIP712Domain) (apitypes.
 
 // parsePublicKey parses a hex-encoded public key
 func parsePublicKey(pubKeyHex string) (*ecdsa.PublicKey, error) {
-	// Remove 0x prefix if present
 	if len(pubKeyHex) > 2 && pubKeyHex[:2] == "0x" {
 		pubKeyHex = pubKeyHex[2:]
 	}
