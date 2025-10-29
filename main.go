@@ -21,12 +21,6 @@ import (
 func main() {
 	log.Println("TEE Verifier Tester starting...")
 
-	verifierURL := os.Getenv("VERIFIER_SERVICE_URL")
-	if verifierURL == "" {
-		verifierURL = "http://localhost:8000"
-		log.Printf("VERIFIER_SERVICE_URL not set, using default: %s", verifierURL)
-	}
-
 	userPubKey := os.Getenv("USER_PUBLIC_KEY")
 	if userPubKey == "" {
 		log.Fatalf("USER_PUBLIC_KEY not set (the public key to include in attestation)")
@@ -49,7 +43,7 @@ func main() {
 	log.Printf("Attestation document (Base64): %d characters", len(attestationDocBase64))
 
 	log.Println("Sending attestation to verifier service via vsock...")
-	client := NewAttestationVerifierClient(verifierURL)
+	client := NewAttestationVerifierClient()
 
 	domain := EIP712Domain{
 		Name:    "TEE-Verifier-Tester",

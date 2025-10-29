@@ -51,13 +51,11 @@ type AttestationResponse struct {
 }
 
 type AttestationVerifierClient struct {
-	BaseURL    string
 	HTTPClient *http.Client
 }
 
-func NewAttestationVerifierClient(baseURL string) *AttestationVerifierClient {
+func NewAttestationVerifierClient() *AttestationVerifierClient {
 	return &AttestationVerifierClient{
-		BaseURL: baseURL,
 		HTTPClient: &http.Client{
 			Timeout: 30 * time.Second,
 		},
