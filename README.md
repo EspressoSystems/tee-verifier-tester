@@ -130,3 +130,8 @@ Notes:
 
 - The program inside the enclave connects via vsock to the parent at CID `3` and port `8001` (which you bridged with socat).
 - Adjust `cpu-count`, `memory`, or `enclave-cid` as needed for your environment.
+
+
+## License
+Copyright
+(c) 2022 Espresso Systems tee-verifier-tester was developed by Espresso Systems. While we plan to adopt an open source license, we have not yet selected one. As such, all rights are reserved for the time being. Please reach out to us if you have thoughts on licensing.
